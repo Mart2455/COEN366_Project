@@ -8,7 +8,6 @@ import com.cenrs.client.files.server.LocalFileCatalog;
 import com.cenrs.client.files.server.PublisherAttachmentServer;
 import com.cenrs.client.notification.ClientNotificationService;
 import com.cenrs.client.sync.ClientIncidentState;
-import com.cenrs.client.sync.KnownIncident;
 import com.cenrs.contract.ClientProfile;
 import com.cenrs.contract.ClientRole;
 import com.cenrs.network.UdpTransport;
@@ -150,17 +149,21 @@ public final class ClientRuntime implements AutoCloseable {
         return notifications;
     }
 
-    private void handleNotification(ControlMessage alert, ClientIncidentState incidents) {
-        if (alert.type() == MessageType.ALERT) {
-            try {
-                incidents.apply(KnownIncident.fromAlert(alert));
-            } catch (ProtocolException failure) {
-                System.err.println("Could not store alert: " + failure.getMessage());
-            }
-        }
-
-        System.out.println("[ALERT] " + alert.fields());
+    private void handleNotification(
+        ControlMessage notification,
+        ClientIncidentState incidents) {
+    try {
+        incidents.applyNotification(notification);
+    } catch (ProtocolException failure) {
+        System.err.println(
+                "Could not store notification: "
+                        + failure.getMessage()
+        );
     }
+
+    System.out.println("[ALERT] " + notification.fields());
+}
+
 
     //changed for issue 25 so publish takes the profile and catalog from the same registration
     //public CompletableFuture<ControlMessage> publish(

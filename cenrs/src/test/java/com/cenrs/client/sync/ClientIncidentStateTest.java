@@ -19,6 +19,43 @@ import static org.junit.Assert.assertTrue;
 
 public class ClientIncidentStateTest {
 
+   @Test
+public void liveUpdateReplacesDetailsAndAllClearClosesIncident()
+        throws Exception {
+    ClientIncidentState state = new ClientIncidentState();
+    state.apply(incident("INC100", 1));
+
+    state.applyNotification(ControlMessage.of(
+            MessageType.ALERT_UPDATE,
+            "11",
+            "INC100",
+            "2",
+            "CRITICAL",
+            "Updated title",
+            "Updated description"
+    ));
+
+    KnownIncident updated = state.find("INC100").orElseThrow();
+
+    assertEquals(2, updated.version());
+    assertEquals(Severity.CRITICAL, updated.severity());
+    assertEquals("Updated title", updated.title());
+
+    state.applyNotification(ControlMessage.of(
+            MessageType.ALL_CLEAR,
+            "12",
+            "INC100",
+            "3",
+            "Building reopened"
+    ));
+
+    KnownIncident closed = state.find("INC100").orElseThrow();
+
+    assertEquals(3, closed.version());
+    assertEquals(IncidentStatus.CLOSED, closed.status());
+    assertTrue(state.activeIncidents().isEmpty());
+} 
+
     @Test
     public void versionRuleDecidesWhatIsKept() {
         ClientIncidentState state = new ClientIncidentState();
