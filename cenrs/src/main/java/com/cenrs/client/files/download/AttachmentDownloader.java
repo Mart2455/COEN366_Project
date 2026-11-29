@@ -150,6 +150,8 @@ public final class AttachmentDownloader {
                 receiveExactly(
                     socket.getInputStream(),
                     temporary,
+                    //added for issue 25 so progress identifies the requested file
+                    info.fileName(),
                     header.size()
                 );
 
@@ -193,10 +195,17 @@ public final class AttachmentDownloader {
     private void receiveExactly(
         InputStream input,
         Path temporary,
+        //added for issue 25 to label progress when downloads overlap
+        String fileName,
         long size
     ) throws IOException {
         byte[] buffer = new byte[8192];
         long remaining = size;
+
+        //added for issue 25 to show the start of each transfer, including empty files
+        System.out.println("[DOWNLOAD] " + fileName + ": 0/" + size + " bytes received");
+        long lastLoggedBytes = 0;
+        long progressInterval = Math.max(1, size / 10);
 
         try (OutputStream file = Files.newOutputStream(temporary)) {
             while (remaining > 0) {
@@ -214,6 +223,14 @@ public final class AttachmentDownloader {
 
                 file.write(buffer, 0, count);
                 remaining -= count;
+
+                //added for issue 25 to show byte progress without printing every buffer
+                long received = size - remaining;
+                if (remaining == 0 || received - lastLoggedBytes >= progressInterval) {
+                    System.out.println("[DOWNLOAD] " + fileName + ": "
+                        + received + "/" + size + " bytes received");
+                    lastLoggedBytes = received;
+                }
             }
         }
     }

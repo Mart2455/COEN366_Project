@@ -1,6 +1,8 @@
 package com.cenrs.client.control;
 
 import com.cenrs.client.files.download.AttachmentInfo;
+//added for issue 25 to use the existing incident history class
+import com.cenrs.client.sync.ClientIncidentState;
 import com.cenrs.contract.AlertCategory;
 import com.cenrs.contract.CampusLocation;
 import com.cenrs.contract.ClientProfile;
@@ -19,6 +21,10 @@ import java.util.Set;
 // Thread-safe local state changed by successful client commands.
 public final class ClientControlState {
     private ClientProfile profile;
+
+    //added for issue 25 to track alerts received during the current registration
+    private ClientIncidentState receivedIncidents = new ClientIncidentState();
+
     private List<CampusLocation> availableLocations = List.of();
     private List<AlertCategory> availableCategories = List.of();
     private final Set<Subscription> subscriptions = new HashSet<>();
@@ -28,6 +34,11 @@ public final class ClientControlState {
 
     public synchronized Optional<ClientProfile> profile() {
         return Optional.ofNullable(profile);
+    }
+
+    //added for issue 25 so the receiver and command controller can share the same history
+    public synchronized ClientIncidentState receivedIncidents() {
+        return receivedIncidents;
     }
 
     public synchronized List<CampusLocation> availableLocations() {
@@ -80,6 +91,10 @@ public final class ClientControlState {
         availableCategories = List.copyOf(categories);
         subscriptions.clear();
         incidents.clear();
+
+        //added for issue 25 to start each registration with a fresh alert history
+        receivedIncidents = new ClientIncidentState();
+
         statusReports.clear();
         attachmentInfos.clear();
     }
@@ -90,6 +105,10 @@ public final class ClientControlState {
         availableCategories = List.of();
         subscriptions.clear();
         incidents.clear();
+
+        //added for issue 25 to discard the alert history when registration ends
+        receivedIncidents = new ClientIncidentState();
+
         statusReports.clear();
         attachmentInfos.clear();
     }

@@ -66,6 +66,30 @@ public record KnownIncident(
         }
     }
 
+//Issue #25: convert a live UDP alert into an incident the client can store.
+public static KnownIncident fromAlert(ControlMessage alert) throws ProtocolException {
+    if (alert.type() != MessageType.ALERT || alert.fields().size() != 9) {
+        throw new ProtocolException("Expected an ALERT with 9 fields");
+    }
+
+    try {
+        //Field 0 is the request number, so the incident ID starts at field 1.
+        return new KnownIncident(
+                alert.field(1),
+                Long.parseLong(alert.field(2)),
+                AlertCategory.valueOf(alert.field(3)),
+                CampusLocation.valueOf(alert.field(4)),
+                Severity.valueOf(alert.field(5)),
+                IncidentStatus.ACTIVE,
+                alert.field(6),
+                alert.field(7),
+                alert.field(8)
+        );
+    } catch (IllegalArgumentException exception) {
+        throw new ProtocolException("Invalid ALERT: " + exception.getMessage());
+    }
+}
+
     public KnownIncident closed(long closedVersion) {
         return new KnownIncident(
                 incidentId, closedVersion, category, location, severity,
