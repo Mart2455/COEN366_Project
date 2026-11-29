@@ -1,6 +1,9 @@
 package com.cenrs.client.sync;
 
 import com.cenrs.contract.IncidentStatus;
+import com.cenrs.protocol.ControlMessage;
+import com.cenrs.protocol.MessageType;
+import com.cenrs.protocol.ProtocolException;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -55,7 +58,46 @@ public final class ClientIncidentState {
         incidents.put(incident.incidentId(), incident);
         return Outcome.UPDATED;
     }
+    
+/** Applies one live UDP notification to the client's incident history. */
+public synchronized Outcome applyNotification(
+        ControlMessage notification
+) throws ProtocolException {
+    Objects.requireNonNull(
+            notification,
+            "notification cannot be null"
+    );
 
+    if (notification.type() == MessageType.ALERT) {
+        return apply(KnownIncident.fromAlert(notification));
+    }
+
+    if (notification.type() != MessageType.ALERT_UPDATE
+            && notification.type() != MessageType.ALL_CLEAR) {
+        throw new ProtocolException(
+                "Unsupported incident notification "
+                        + notification.type().wireName()
+        );
+    }
+
+    String incidentId = notification.field(1);
+    KnownIncident current = incidents.get(incidentId);
+
+    if (current == null) {
+        throw new ProtocolException(
+                notification.type().wireName()
+                        + " received before the initial alert for "
+                        + incidentId
+        );
+    }
+
+    KnownIncident next =
+            notification.type() == MessageType.ALERT_UPDATE
+                    ? current.updatedFrom(notification)
+                    : current.closedFrom(notification);
+
+    return apply(next);
+}
     /**
      * Merges the server's list of active incidents after a (re)connection.
      *

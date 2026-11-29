@@ -148,6 +148,7 @@ public final class CenrsServer implements AutoCloseable {
         IncidentEventSinkPort notificationRouter =
                 new IncidentNotificationRouter(
                         subscription,
+                        state,
                         incidents,
                         transport,
                         codec,
