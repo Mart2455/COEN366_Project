@@ -9,7 +9,8 @@ import com.cenrs.contract.ClientRole;
 import com.cenrs.contract.SafetyStatus;
 import com.cenrs.contract.Severity;
 import com.cenrs.protocol.ControlMessage;
-
+// This is to allow the client to have access to different messages
+import com.cenrs.protocol.MessageType;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
@@ -26,8 +27,9 @@ public final class ClientCli {
             //"Commands: register, subscribe, unsubscribe, publish, update, close, download, sync, status, help, quit (or exit)";
             //disabled for issue 25 bcuz the old list did not show deregister
             //"Commands: register, subscribe, unsubscribe, publish, update, close, report, download, sync, status, help, quit (or exit)";
-            "Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report, download, sync, status, help, quit (or exit)";
-
+            //"Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report, download, sync, status, help, quit (or exit)";
+            // Added for issue 25 so user can ask where to find attachement
+            "Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report,where, download, sync, status, help, quit (or exit)";
     private ClientCli() {
     }
 
@@ -315,7 +317,38 @@ public final class ClientCli {
                                 System.err.println("Safety report failed: " + failure.getMessage());
                             }
                         }
+                        case "where" ->{
+                            //Keep the entire filname, with spaces.
+                            String[] parts = line.split("\\s+",3);
+                            if(parts.length != 3){
+                                System.out.println("Usage: where <incidentId>, <filename>");
+                                continue;
+                            }
+                            String incidentId = parts[1];
+                            String fileName = parts[2];
 
+                            
+                            try{
+                            ControlMessage reply = runtime.commands().discoverAttachment(incidentId,fileName).get();
+                            if(reply.type() == MessageType.ATTACH_INFO ){
+                                System.out.println("Attachment is available at: publisher=" + reply.field(2)
+                             +", address=" + reply.field(3) +":" +reply.field(4)+
+                             ",filename =" + reply.field(5));
+                            }
+                            // what if the attachment is not available? ATTACH_DENIED
+                            else if(reply.type() == MessageType.ATTACH_DENIED){
+                                System.out.println("Attachment is not available: " + reply.field(3));
+                            }
+                            else{
+                                System.out.println("Unexpected reply: " + reply.type().wireName());
+                            }}catch(InterruptedException interrupted){
+                                Thread.currentThread().interrupt();
+                                return;
+                            }catch(Exception failure){
+                                System.err.println("Attachement lookup failed:"+failure.getMessage());
+                            }
+
+                        }
                         case "download" -> {
                             //keep the full filename when it contains spaces
                             String[] parts = line.split("\\s+", 3);
