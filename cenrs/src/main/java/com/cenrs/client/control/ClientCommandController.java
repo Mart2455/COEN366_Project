@@ -341,10 +341,32 @@ public final class ClientCommandController {
             SafetyStatus safetyStatus
     ) throws IOException, ProtocolException {
         ClientProfile profile = requireSubscriber();
-        Incident incident = state.requireIncident(incidentId);
-        requireActiveIncident(incident);
+
+        //disabled for issue 25 bcuz this lookup only checked the command history
+        //Incident incident = state.requireIncident(incidentId);
+        //requireActiveIncident(incident);
+
+        //added for issue 25 so subscribers can report on alerts received over UDP or sync
+        var local = state.incident(incidentId);
+        var received = state.receivedIncidents().find(incidentId);
+
+        //use the newer version when both histories contain this incident
+        if (received.isPresent() && (local.isEmpty()
+                || received.get().version() > local.get().version())) {
+            if (received.get().status() != IncidentStatus.ACTIVE) {
+                throw new IllegalStateException("Incident is already closed");
+            }
+        } else {
+            Incident incident = local.orElseThrow(
+                    () -> new IllegalStateException("Unknown incident: " + incidentId)
+            );
+            requireActiveIncident(incident);
+        }
+
         StatusReport report = new StatusReport(
-                incident.incidentId(),
+                //changed for issue 25 bcuz either history can supply the matching incident
+                //incident.incidentId(),
+                incidentId,
                 profile.name(),
                 safetyStatus
         );
@@ -375,12 +397,40 @@ public final class ClientCommandController {
             String fileName
     ) throws IOException, ProtocolException {
         requireSubscriber();
-        Incident incident = state.requireIncident(incidentId);
-        requireActiveIncident(incident);
+
+        //disabled for issue 25 bcuz the old lookup only searched the command history
+        //Incident incident = state.requireIncident(incidentId);
+        //requireActiveIncident(incident);
+
+        //added for issue 25 to look up incidents received over UDP
+        var local = state.incident(incidentId);
+        var received = state.receivedIncidents().find(incidentId);
+        String attachment;
+
+        //use the newer version if both histories contain this incident
+        if (received.isPresent() && (local.isEmpty()
+                || received.get().version() > local.get().version())) {
+            var alert = received.get();
+
+            if (alert.status() != IncidentStatus.ACTIVE) {
+                throw new IllegalStateException("Incident is already closed");
+            }
+
+            attachment = alert.attachment();
+        } else {
+            Incident incident = local.orElseThrow(
+                    () -> new IllegalStateException("Unknown incident: " + incidentId)
+            );
+            requireActiveIncident(incident);
+            attachment = incident.attachment();
+        }
+
         String safeFileName = AttachmentFiles.requireSafeFileName(fileName);
 
-        if (!incident.hasAttachment()
-                || !incident.attachment().equals(safeFileName)) {
+        //changed for issue 25 bcuz the attachment can come from either history
+        //if (!incident.hasAttachment()
+        //        || !incident.attachment().equals(safeFileName)) {
+        if ("NONE".equals(attachment) || !attachment.equals(safeFileName)) {
             throw new IllegalArgumentException(
                     "File is not attached to this incident"
             );
@@ -389,7 +439,9 @@ public final class ClientCommandController {
         ControlMessage request = ControlMessage.of(
                 MessageType.ATTACH_REQ,
                 nextRequestNumber(),
-                incident.incidentId(),
+                //changed for issue 25 bcuz both histories use the requested incident id
+                //incident.incidentId(),
+                incidentId,
                 safeFileName
         );
 
@@ -399,7 +451,9 @@ public final class ClientCommandController {
                 MessageType.ATTACH_DENIED
         ).thenApply(response -> {
             if (response.type() == MessageType.ATTACH_INFO) {
-                requireMatchingIncident(response, incident.incidentId());
+                //changed for issue 25 bcuz the reply must match the id used for discovery
+                //requireMatchingIncident(response, incident.incidentId());
+                requireMatchingIncident(response, incidentId);
                 AttachmentInfo info = new AttachmentInfo(
                         response.field(0),
                         response.field(1),
@@ -422,6 +476,7 @@ public final class ClientCommandController {
             return response;
         });
     }
+
     // Completes a pending command. Returns false for notifications or late
     // responses that do not belong to a current command.
     public boolean acceptResponse(ControlMessage response) {

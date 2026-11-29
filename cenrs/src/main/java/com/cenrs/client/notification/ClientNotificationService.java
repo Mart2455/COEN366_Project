@@ -16,9 +16,9 @@ import com.cenrs.protocol.MessageType;
 import com.cenrs.protocol.ProtocolException;
 import com.cenrs.protocol.UdpMessageCodec;
 
-public class ClientNotificationService 
+public class ClientNotificationService
 {
-    
+
 
 
 
@@ -30,7 +30,7 @@ public class ClientNotificationService
     private final Set<String> closeIncidentIds = new HashSet<>();
 
 
-    
+
     public ClientNotificationService(String clientName , TransportPort transport, UdpMessageCodec codec , Consumer<ControlMessage> display)
     {
         // Make sure to check for null arguments
@@ -77,11 +77,15 @@ public class ClientNotificationService
 
         if (latestVersion != null && version <= latestVersion)
         {
+            //added for issue 25 so the CLI shows why this notification was skipped
+            String reason = version.equals(latestVersion) ? "duplicate" : "older version";
+            System.out.println("[SKIPPED] " + reason + " for " + incidentId
+                    + " (received version " + version + ", latest version " + latestVersion + ")");
             return;
         }
 
         latestVersionByIncidentId.put(incidentId , version); // store back new version before displaying
-        
+
 
         // Next thing is to check if the notification has been cleared
 
@@ -95,6 +99,6 @@ public class ClientNotificationService
         display.accept(notification);
     }
 
-    
+
 
 }

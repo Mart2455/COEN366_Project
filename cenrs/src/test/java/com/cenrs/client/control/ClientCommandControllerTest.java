@@ -16,6 +16,7 @@ import com.cenrs.protocol.ControlMessage;
 import com.cenrs.protocol.MessageType;
 import com.cenrs.protocol.ProtocolException;
 import com.cenrs.protocol.UdpMessageCodec;
+import com.cenrs.client.sync.KnownIncident; //added for issue 25 to read an incident from a received alert
 import org.junit.Before;
 import org.junit.Test;
 
@@ -456,6 +457,37 @@ public class ClientCommandControllerTest {
         );
 
         assertTrue(transport.sentMessages().isEmpty());
+    }
+
+    //added for issue 25 to check attachment discovery from a received UDP alert
+    @Test
+    public void discoversAttachmentFromReceivedAlert() throws Exception {
+        registerLocally(ClientRole.SUBSCRIBER);
+
+        ControlMessage alert = ControlMessage.of(
+                MessageType.ALERT, "42", "INC102", "1", "FIRE", "HALL",
+                "CRITICAL", "Fire alarm", "Use the map", "evacuation_map.pdf"
+        );
+        state.receivedIncidents().apply(KnownIncident.fromAlert(alert));
+        assertTrue(state.incident("INC102").isEmpty());
+
+        CompletableFuture<ControlMessage> future =
+                controller.discoverAttachment("INC102", "evacuation_map.pdf");
+
+        assertEquals(
+                ControlMessage.of(MessageType.ATTACH_REQ, "1", "INC102", "evacuation_map.pdf"),
+                sentMessage(0)
+        );
+
+        ControlMessage reply = ControlMessage.of(
+                MessageType.ATTACH_INFO, "1", "INC102", "CampusSecurity",
+                "127.0.0.1", "6100", "evacuation_map.pdf"
+        );
+        controller.acceptResponse(reply);
+
+        assertEquals(reply, future.get(1, TimeUnit.SECONDS));
+        assertEquals("evacuation_map.pdf",
+                state.attachmentInfo("INC102").orElseThrow().fileName());
     }
 
     @Test
