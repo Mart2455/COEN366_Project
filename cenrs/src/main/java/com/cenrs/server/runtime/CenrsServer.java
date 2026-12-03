@@ -9,6 +9,7 @@ import com.cenrs.protocol.ProtocolException;
 import com.cenrs.protocol.UdpMessageCodec;
 import com.cenrs.server.attachment.AttachmentDiscoveryService;
 import com.cenrs.server.delivery.AcknowledgementHandler;
+import com.cenrs.server.delivery.DeliveryStatistics;
 import com.cenrs.server.delivery.AcknowledgementScheduler;
 import com.cenrs.server.delivery.ExecutorDeliveryScheduler;
 import com.cenrs.server.delivery.InMemoryDeliveryStateRepository;
@@ -203,6 +204,15 @@ public final class CenrsServer implements AutoCloseable {
                 TimeUnit.SECONDS
         );
 
+        // Enable summaries for the demo without changing protocol behavior.
+        if (Boolean.getBoolean("cenrs.deliveryStats")) {
+            periodicSaver.scheduleWithFixedDelay(
+                this::printDeliveryStatistics,
+                0,               
+                10,
+                TimeUnit.SECONDS
+            );
+        }
         System.out.println("CENRS server listening on UDP port " + udpPort());
 
         while (running.get()) {
@@ -400,6 +410,11 @@ public final class CenrsServer implements AutoCloseable {
         } catch (NumberFormatException exception) {
             return false;
         }
+    }
+    public void printDeliveryStatistics() {
+    System.out.print(
+            DeliveryStatistics.from(deliveries.findAll()).format()
+    );
     }
 
     private void saveQuietly() {

@@ -321,7 +321,7 @@ public final class ClientCli {
                             //Keep the entire filname, with spaces.
                             String[] parts = line.split("\\s+",3);
                             if(parts.length != 3){
-                                System.out.println("Usage: where <incidentId>, <filename>");
+                                System.out.println("Usage: where <incidentId> <filename>");
                                 continue;
                             }
                             String incidentId = parts[1];
@@ -337,7 +337,7 @@ public final class ClientCli {
                             }
                             // what if the attachment is not available? ATTACH_DENIED
                             else if(reply.type() == MessageType.ATTACH_DENIED){
-                                System.out.println("Attachment is not available: " + reply.field(3));
+                                System.out.println("Attachment is not available: " + reply.field(2));     //3 fields  0,1,2 (request number, incident ID,reason)
                             }
                             else{
                                 System.out.println("Unexpected reply: " + reply.type().wireName());

@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 import static org.junit.Assert.fail;
 import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.InetSocketAddress;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,8 +76,8 @@ public class TcpAttachmentPeerTest {
                 //give the subscriber up to two seconds to connect
                 subscriber.connect(destination, 2000);
                 fail("The connection should have been refused");
-            } catch (ConnectException expected) {
-                //the publisher port refused the connection
+            } catch (ConnectException | SocketTimeoutException expected) {
+              // An unavailable endpoint may refuse immediately or time out
             }
         }
     }

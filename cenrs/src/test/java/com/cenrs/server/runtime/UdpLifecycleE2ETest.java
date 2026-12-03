@@ -229,9 +229,9 @@ public class UdpLifecycleE2ETest {
                 //register a separate client while the original delivery is waiting for an ack
                 register(observer, "Observer", "SUBSCRIBER");
                 String delivery = "DELIVERY|" + first.field(0) + "|" + id + "|1|Receiver|";
-                org.junit.Assert.assertTrue("delivery should still be pending after registration",
-                        java.nio.file.Files.readAllLines(stateFile).stream()
-                                .anyMatch(line -> line.startsWith(delivery + "PENDING|")));
+                // Check live delivery state; the snapshot may not include this send yet.
+                assertEquals("delivery should still be pending after registration",
+                1, server.acknowledgementScheduler().pendingCount());
 
                 var displayed = new java.util.ArrayList<ControlMessage>();
                 var droppedAcks = new java.util.ArrayList<ControlMessage>();
