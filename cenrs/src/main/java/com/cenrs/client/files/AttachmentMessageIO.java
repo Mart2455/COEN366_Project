@@ -33,6 +33,8 @@ public final class AttachmentMessageIO {
         requireAttachmentType(message);
 
         framing.write(output, message);
+        //show every attachment message on screen for the demo
+        System.out.println("[TCP SENT] " + message.type().wireName() + " " + message.fields());
     }
 
     public ControlMessage read(InputStream input)
@@ -40,6 +42,7 @@ public final class AttachmentMessageIO {
         Objects.requireNonNull(input);
 
         ControlMessage message = framing.read(input);
+        System.out.println("[TCP RECEIVED] " + message.type().wireName() + " " + message.fields());
         requireAttachmentType(message);
 
         return message;

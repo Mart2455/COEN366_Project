@@ -85,7 +85,16 @@ public final class ClientRuntime implements AutoCloseable {
     public synchronized ControlMessage register(String name, ClientRole role)
             throws IOException, ProtocolException, InterruptedException, ExecutionException {
         if (state.profile().isPresent()) {
-            throw new IllegalStateException("Client is already registered");
+            ClientProfile current = state.profile().get();
+
+            //added for the demo: same name and role = register again after a server restart
+            //(the server answers REGISTER_DENIED if this name is still active)
+            if (current.name().equals(name) && current.role() == role) {
+                return commands.registerAgain().get();
+            }
+
+            throw new IllegalStateException("Client is already registered as "
+                    + current.name() + "; deregister first");
         }
 
         if (!role.canPublish()) {

@@ -97,7 +97,7 @@ public final class ActiveAlertSyncClient {
                     MessageType.GET_ACTIVE_ALERTS, requestNumber, clientName
             );
             io.write(socket.getOutputStream(), request);
-            System.out.println("[TCP SENT] " + server + " " + request.fields());
+            System.out.println("[TCP SENT] " + server + " " + request.type().wireName() + " " + request.fields());
 
             InputStream input = socket.getInputStream();
             ControlMessage header = io.read(input);
