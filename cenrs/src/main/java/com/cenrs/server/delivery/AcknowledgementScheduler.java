@@ -125,6 +125,8 @@ public final class AcknowledgementScheduler
                 DeliveryState.Status.CONFIRMED,
                 delivery.attempts
             );
+            System.out.println("[DELIVERY] CONFIRMED " + describe(key)
+                + " after " + delivery.attempts + " attempt(s)");
             return true;
         }
     }
@@ -177,8 +179,14 @@ public final class AcknowledgementScheduler
                     DeliveryState.Status.UNCONFIRMED,
                     delivery.attempts
                 );
+                System.out.println("[DELIVERY] UNCONFIRMED " + describe(key)
+                    + ": no ACK after " + MAX_ATTEMPTS + " attempts");
                 return;
             }
+
+            System.out.println("[DELIVERY] TIMEOUT " + describe(key)
+                + ": retransmitting, attempt " + (delivery.attempts + 1)
+                + "/" + MAX_ATTEMPTS);
 
             try {
                 sendAttempt(key, delivery);
@@ -211,6 +219,12 @@ public final class AcknowledgementScheduler
                 clock.instant()
             )
         );
+    }
+
+    //short text for the delivery logs, e.g. "INC101 v1 to C1 (RQ# 7)"
+    private static String describe(DeliveryKey key) {
+        return key.incidentId() + " v" + key.version()
+            + " to " + key.clientName() + " (RQ# " + key.requestNumber() + ")";
     }
 
     private static Duration requirePositive(Duration timeout) {

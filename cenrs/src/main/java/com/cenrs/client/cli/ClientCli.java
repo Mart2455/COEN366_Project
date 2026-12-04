@@ -1,5 +1,6 @@
 package com.cenrs.client.cli;
 
+import com.cenrs.client.files.server.PublisherAttachmentServer;
 import com.cenrs.client.runtime.ClientRuntime;
 import com.cenrs.client.sync.ActiveAlertSyncClient;
 import com.cenrs.contract.AlertCategory;
@@ -29,7 +30,9 @@ public final class ClientCli {
             //"Commands: register, subscribe, unsubscribe, publish, update, close, report, download, sync, status, help, quit (or exit)";
             //"Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report, download, sync, status, help, quit (or exit)";
             // Added for issue 25 so user can ask where to find attachement
-            "Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report,where, download, sync, status, help, quit (or exit)";
+            //"Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report,where, download, sync, status, help, quit (or exit)";
+            //added raw so the demo can show the server's own denials
+            "Commands: register, deregister, subscribe, unsubscribe, publish, update, close, report, where, download, sync, status, raw, fault, help, quit (or exit)";
     private ClientCli() {
     }
 
@@ -424,6 +427,47 @@ public final class ClientCli {
 
                             System.out.println("Profile: " + profile);
                             System.out.println("Subscriptions: " + runtime.state().subscriptions());
+                        }
+
+                        //added for the demo: send a message exactly as typed, without the client's checks,
+                        //e.g. raw PUBLISH_ALERT|FIRE|HALL|CRITICAL|Fake|Not allowed|NONE
+                        //the client adds the RQ# after the message type
+                        case "raw" -> {
+                            String[] parts = line.split("\\s+", 2);
+                            if (parts.length != 2) {
+                                System.out.println("Usage: raw <TYPE|field|field...> (no RQ#, it is added for you)");
+                                continue;
+                            }
+
+                            try {
+                                ControlMessage reply = runtime.commands().sendRaw(parts[1]).get();
+                                printReply(reply);
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                                return;
+                            } catch (ExecutionException failure) {
+                                //some messages (DE_REGISTER, UNSUBSCRIBE, malformed ones) get no reply
+                                System.out.println("No reply from the server: " + failure.getCause());
+                            } catch (Exception failure) {
+                                System.err.println("Raw send failed: " + failure.getMessage());
+                            }
+                        }
+
+                        //added for the demo: make this publisher send a damaged attachment
+                        //fault corrupt | fault truncate | fault off
+                        case "fault" -> {
+                            if (words.length != 2) {
+                                System.out.println("Usage: fault <corrupt|truncate|off> (now: "
+                                        + PublisherAttachmentServer.demoFault() + ")");
+                                continue;
+                            }
+
+                            try {
+                                PublisherAttachmentServer.setDemoFault(words[1].toLowerCase(Locale.ROOT));
+                                System.out.println("Attachment fault mode: " + PublisherAttachmentServer.demoFault());
+                            } catch (IllegalArgumentException failure) {
+                                System.err.println(failure.getMessage());
+                            }
                         }
 
                         case "help" -> System.out.println(COMMANDS);

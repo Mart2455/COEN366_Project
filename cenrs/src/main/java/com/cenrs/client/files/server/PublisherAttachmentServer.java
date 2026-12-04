@@ -213,9 +213,52 @@ public final class PublisherAttachmentServer implements AutoCloseable {
             )
         );
 
-        writeExactly(file, size, output);
+        //added for the demo: the "fault" CLI command can make the publisher send
+        //a damaged file so the marker can see the checksum check fail (ATTACH_ERROR)
+        String fault = demoFault;
+        if ("corrupt".equals(fault) || "truncate".equals(fault)) {
+            sendDamagedFile(client, file, output, fault);
+        } else {
+            writeExactly(file, size, output);
+        }
         ControlMessage result = messageIO.read(client.getInputStream());
         validateResult(result, request);
+    }
+
+    //demo switch: "off" (normal), "corrupt" (last byte changed) or "truncate" (last byte missing)
+    private static volatile String demoFault = "off";
+
+    public static void setDemoFault(String fault) {
+        if (!fault.equals("off") && !fault.equals("corrupt") && !fault.equals("truncate")) {
+            throw new IllegalArgumentException("Use off, corrupt or truncate");
+        }
+        demoFault = fault;
+    }
+
+    public static String demoFault() {
+        return demoFault;
+    }
+
+    //the header already announced the real size and checksum, so the receiver must notice
+    private void sendDamagedFile(Socket client, Path file, OutputStream output, String fault)
+        throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        if (bytes.length == 0) {
+            return;
+        }
+
+        if (fault.equals("corrupt")) {
+            bytes[bytes.length - 1] ^= 0x01;
+            output.write(bytes);
+            output.flush();
+            System.out.println("[FAULT] sent " + file.getFileName() + " with its last byte changed");
+        } else {
+            output.write(bytes, 0, bytes.length - 1);
+            output.flush();
+            //end our side of the stream so the receiver sees the transfer stop early
+            client.shutdownOutput();
+            System.out.println("[FAULT] sent " + file.getFileName() + " without its last byte");
+        }
     }
 
     private void writeExactly(

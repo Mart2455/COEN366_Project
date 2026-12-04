@@ -78,6 +78,24 @@ public final class ClientCommandController {
             );
         }
 
+        return sendRegister(name, role, false);
+    }
+
+    //added for the demo: after a server restart the server marks every client
+    //inactive, so the same client sends REGISTER again with the same name and role.
+    //Local subscriptions and alerts are kept because the server restored them too.
+    public CompletableFuture<ControlMessage> registerAgain()
+            throws IOException, ProtocolException {
+        ClientProfile current = state.requireProfile();
+        return sendRegister(current.name(), current.role(), true);
+    }
+
+    private CompletableFuture<ControlMessage> sendRegister(
+            String name,
+            ClientRole role,
+            boolean again
+    ) throws IOException, ProtocolException {
+
         ClientProfile requestedProfile = new ClientProfile(
                 name,
                 role,
@@ -101,7 +119,7 @@ public final class ClientCommandController {
                 MessageType.REGISTERED,
                 MessageType.REGISTER_DENIED
         ).thenApply(response -> {
-            if (response.type() == MessageType.REGISTERED) {
+            if (response.type() == MessageType.REGISTERED && !again) {
                 state.recordRegistration(
                         requestedProfile,
                         parseLocations(response.field(1)),
@@ -475,6 +493,44 @@ public final class ClientCommandController {
 
             return response;
         });
+    }
+
+    //added for the demo: send any message typed by the user, without the client's
+    //own checks, so the marker can see how the SERVER handles bad requests
+    //(invalid role or category, wrong publisher, unknown incident, malformed message).
+    //The user types the message without the RQ#; we put the next RQ# after the type.
+    public CompletableFuture<ControlMessage> sendRaw(String typeAndFields)
+            throws IOException {
+        String text = typeAndFields.trim();
+        String requestNumber = nextRequestNumber();
+
+        int firstBar = text.indexOf('|');
+        String wire = firstBar < 0
+                ? text + "|" + requestNumber
+                : text.substring(0, firstBar) + "|" + requestNumber + text.substring(firstBar);
+
+        CompletableFuture<ControlMessage> response = new CompletableFuture<>();
+        PendingRequest pending = new PendingRequest(
+                EnumSet.allOf(MessageType.class),
+                response
+        );
+        pendingRequests.put(requestNumber, pending);
+
+        try {
+            transport.send(server, wire.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            pendingRequests.remove(requestNumber, pending);
+            throw exception;
+        }
+
+        response.orTimeout(
+                responseTimeout.toMillis(),
+                java.util.concurrent.TimeUnit.MILLISECONDS
+        ).whenComplete((ignored, failure) ->
+                pendingRequests.remove(requestNumber, pending)
+        );
+
+        return response;
     }
 
     // Completes a pending command. Returns false for notifications or late
